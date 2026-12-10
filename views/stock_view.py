@@ -952,7 +952,7 @@ class StockView():
 
     def _restore_view(self,state):
         """Restaura scroll y seleccion (sin volver a filtrar)."""
-        scroll = state.get('scroll.position')
+        scroll = state.get('scroll_position')
         if scroll:
             self.stock_tree.yview_moveto(scroll[0])
         selected = state.get('selected_id')
