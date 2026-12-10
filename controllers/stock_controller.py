@@ -117,6 +117,7 @@ class StockController:
     def refresh_stock_table(self):
         """Refresca tabla de stock"""
         try:
+            self.view.set_pending_state(self.view.save_state())
             self.reload_products()
             self._apply_current_search()
         except Exception as e:
