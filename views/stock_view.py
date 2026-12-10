@@ -45,7 +45,6 @@ class StockView():
         self._pending_state = None
 
     def set_pending_state(self, state):
-        """Set pending state"""
         self._pending_state = state
 
     def create_widgets(self):
@@ -950,8 +949,8 @@ class StockView():
         fractional_ids = self.fraction_model.get_all_fractional_ids() if self.fraction_model else set()
         self._insert_rows(products, 0, fractional_ids)
 
-    def _restore_view(self,state):
-        """Restaura scroll y seleccion (sin volver a filtrar)."""
+    def _restore_view(self, state):
+        """Restaura scroll y selección (sin volver a filtrar)."""
         scroll = state.get('scroll_position')
         if scroll:
             self.stock_tree.yview_moveto(scroll[0])
@@ -961,7 +960,8 @@ class StockView():
                 if str(self.stock_tree.item(item)['values'][0]) == str(selected):
                     self.stock_tree.selection_set(item)
                     self.stock_tree.focus(item)
-                    break 
+                    self.stock_tree.see(item)
+                    break
 
     def _insert_rows(self, products, start, fractional_ids, chunk=100):
         end = min(start + chunk, len(products))
@@ -998,7 +998,7 @@ class StockView():
         else:
             self._insert_after_id = None
             if self.sort_column:
-                self.sort_tree(self.sort_column)
+                self.sort_tree(self.sort_column, toggle=False)
             if self._pending_state:
                 state, self._pending_state = self._pending_state, None
                 self._restore_view(state)
@@ -1054,20 +1054,21 @@ class StockView():
         """Preguntar confirmación al usuario"""
         return messagebox.askquestion("Confirmación", message) == 'yes'
     
-    def sort_tree(self, column):
-        """Ordenar tree por columna especificada"""
+    def sort_tree(self, column, toggle=True):
+        """Ordenar tree por columna. toggle=True alterna asc/desc """
         try:
             data = []
             for child in self.stock_tree.get_children():
                 values = self.stock_tree.item(child)['values']
                 data.append((child, values))
-            # Alternar orden
-            if self.sort_column == column:
-                self.sort_reverse = not self.sort_reverse
-            else:
-                self.sort_reverse = False
-                self.sort_column = column
-            
+            # Alternar orden solo al hacer click en el encabezado
+            if toggle:
+                if self.sort_column == column:
+                    self.sort_reverse = not self.sort_reverse
+                else:
+                    self.sort_reverse = False
+                    self.sort_column = column
+
             # Posición de la columna en los values
             column_index = self.stock_tree['columns'].index(column)
 

@@ -121,6 +121,7 @@ class StockController:
             self.reload_products()
             self._apply_current_search()
         except Exception as e:
+            self.view.set_pending_state(None)
             self.view.show_error(f"Error al refrescar tabla: {str(e)}")
 
     def _apply_current_search(self):
