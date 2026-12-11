@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 from models.stock import StockModel
 from tkinter import ttk, messagebox, filedialog
-from utils.view_helpers import center_window, close_win, show_error
+from utils.view_helpers import center_window, close_win, show_error, add_amount_hint
 
 logger = logging.getLogger(__name__)
 from utils.utils import iso_to_traditional, format_currency, string_to_2_dec, string_to_flex_dec, norm_to_2_dec, flex_dec
@@ -42,6 +42,10 @@ class StockView():
         self.sort_reverse = False
         self._search_after_id = None
         self._insert_after_id = None
+        self._pending_state = None
+
+    def set_pending_state(self, state):
+        self._pending_state = state
 
     def create_widgets(self):
         """Crear todos los widgets de la vista"""
@@ -135,7 +139,6 @@ class StockView():
         edit_btn.grid(row=1, column=4, padx=10, pady=10)
         fraction_btn.grid(row=1, column=5, padx=10, pady=10)
         export_btn.grid(row=1, column=6, padx=10, pady=10)
-
     
     def create_find_frame(self):
         """Crear frame para formulario de producto"""
@@ -472,6 +475,7 @@ class StockView():
             
             cost_entry = ctk.CTkEntry(input_frame, textvariable=cost_var, width=150)
             cost_entry.grid(row=0, column=1, padx=10, pady=10)
+            add_amount_hint(input_frame, row=0)
 
             # Rentabilidad
             profit_label = ctk.CTkLabel(input_frame, text="Rentabilidad (%):")
@@ -945,6 +949,20 @@ class StockView():
         fractional_ids = self.fraction_model.get_all_fractional_ids() if self.fraction_model else set()
         self._insert_rows(products, 0, fractional_ids)
 
+    def _restore_view(self, state):
+        """Restaura scroll y selección (sin volver a filtrar)."""
+        scroll = state.get('scroll_position')
+        if scroll:
+            self.stock_tree.yview_moveto(scroll[0])
+        selected = state.get('selected_id')
+        if selected:
+            for item in self.stock_tree.get_children():
+                if str(self.stock_tree.item(item)['values'][0]) == str(selected):
+                    self.stock_tree.selection_set(item)
+                    self.stock_tree.focus(item)
+                    self.stock_tree.see(item)
+                    break
+
     def _insert_rows(self, products, start, fractional_ids, chunk=100):
         end = min(start + chunk, len(products))
         for product in products[start:end]:
@@ -980,7 +998,10 @@ class StockView():
         else:
             self._insert_after_id = None
             if self.sort_column:
-                self.sort_tree(self.sort_column)
+                self.sort_tree(self.sort_column, toggle=False)
+            if self._pending_state:
+                state, self._pending_state = self._pending_state, None
+                self._restore_view(state)
 
     def export_to_csv(self):
         """Exportar el inventario visible a CSV"""
@@ -1033,20 +1054,21 @@ class StockView():
         """Preguntar confirmación al usuario"""
         return messagebox.askquestion("Confirmación", message) == 'yes'
     
-    def sort_tree(self, column):
-        """Ordenar tree por columna especificada"""
+    def sort_tree(self, column, toggle=True):
+        """Ordenar tree por columna. toggle=True alterna asc/desc """
         try:
             data = []
             for child in self.stock_tree.get_children():
                 values = self.stock_tree.item(child)['values']
                 data.append((child, values))
-            # Alternar orden
-            if self.sort_column == column:
-                self.sort_reverse = not self.sort_reverse
-            else:
-                self.sort_reverse = False
-                self.sort_column = column
-            
+            # Alternar orden solo al hacer click en el encabezado
+            if toggle:
+                if self.sort_column == column:
+                    self.sort_reverse = not self.sort_reverse
+                else:
+                    self.sort_reverse = False
+                    self.sort_column = column
+
             # Posición de la columna en los values
             column_index = self.stock_tree['columns'].index(column)
 
@@ -1351,6 +1373,7 @@ class StockView():
         cost_entry = ctk.CTkEntry(form, textvariable=cost_var, font=ctk.CTkFont(size=11), width=150, height=35)
         cost_var.trace_add("write", recalculate)
         add_field(2, "Precio costo ($):", cost_entry)
+        add_amount_hint(form, row=2, column=1, sticky="e")
 
         profit_entry = ctk.CTkEntry(form, textvariable=profit_var, font=ctk.CTkFont(size=11), width=100, height=35)
         profit_var.trace_add("write", recalculate)
