@@ -1373,7 +1373,7 @@ class StockView():
         cost_entry = ctk.CTkEntry(form, textvariable=cost_var, font=ctk.CTkFont(size=11), width=150, height=35)
         cost_var.trace_add("write", recalculate)
         add_field(2, "Precio costo ($):", cost_entry)
-        add_amount_hint(form, row=2)
+        add_amount_hint(form, row=2, column=1, sticky="e")
 
         profit_entry = ctk.CTkEntry(form, textvariable=profit_var, font=ctk.CTkFont(size=11), width=100, height=35)
         profit_var.trace_add("write", recalculate)
