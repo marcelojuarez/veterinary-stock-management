@@ -620,13 +620,13 @@ class StockView():
 
                     result = self.stock_model.update_p_price_and_related_sales_amount(
                         product_id, product_data)
+                    window.destroy()
                     if result:
                         self.controller.refresh_stock_table()
                         self.show_success("Precio actualizado correctamente")
 
                     else:
                         show_error('Ocurrio un error')
-                    window.destroy()
 
                 except ValueError as e:
                     self.show_error(f"Error. {e}")
@@ -950,18 +950,27 @@ class StockView():
         self._insert_rows(products, 0, fractional_ids)
 
     def _restore_view(self, state):
-        """Restaura scroll y selección (sin volver a filtrar)."""
-        scroll = state.get('scroll_position')
-        if scroll:
-            self.stock_tree.yview_moveto(scroll[0])
-        selected = state.get('selected_id')
-        if selected:
-            for item in self.stock_tree.get_children():
-                if str(self.stock_tree.item(item)['values'][0]) == str(selected):
-                    self.stock_tree.selection_set(item)
-                    self.stock_tree.focus(item)
-                    self.stock_tree.see(item)
-                    break
+        """Restaura posición y selección cuando la tabla ya está dibujada."""
+        self.stock_tree.update_idletasks()
+        children = self.stock_tree.get_children()
+        if not children:
+            return
+        by_id = {str(self.stock_tree.item(i)['values'][0]): i for i in children}
+
+        # Posición: el producto que estaba arriba vuelve a quedar arriba
+        top = by_id.get(str(state.get('top_id')))
+        if top:
+            self.stock_tree.yview_moveto(children.index(top) / len(children))
+        elif state.get('scroll_position'):
+            self.stock_tree.yview_moveto(state['scroll_position'][0])
+
+        # Selección
+        sel = by_id.get(str(state.get('selected_id')))
+        if sel:
+            self.stock_tree.selection_set(sel)
+            self.stock_tree.focus(sel)
+            self.stock_tree.see(sel)
+        self.stock_tree.focus_set()
 
     def _insert_rows(self, products, start, fractional_ids, chunk=100):
         end = min(start + chunk, len(products))
@@ -1001,7 +1010,7 @@ class StockView():
                 self.sort_tree(self.sort_column, toggle=False)
             if self._pending_state:
                 state, self._pending_state = self._pending_state, None
-                self._restore_view(state)
+                self.stock_tree.after_idle(self._restore_view, state)
 
     def export_to_csv(self):
         """Exportar el inventario visible a CSV"""
@@ -1465,9 +1474,12 @@ class StockView():
     ## Almacena el estado de la vista (tabla stock)
     def save_state(self):
         selected = self.get_selected_product()
+        top_item = self.stock_tree.identify_row(5)
+        top_id = self.stock_tree.item(top_item)['values'][0] if top_item else None
         return {
             'search_text': self.find_entry.get().strip(),
             'selected_id': selected,
+            'top_id': top_id,
             'scroll_position': self.stock_tree.yview()
         }
 
