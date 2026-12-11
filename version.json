@@ -1,8 +1,8 @@
 {
-  "version": "1.18.7",
+  "version": "1.18.8",
   "release_date": "2026-12-11",
   "release_notes": "Ver notas en GitHub",
-  "installer_url": "https://github.com/marcelojuarez/veterinary-stock-management/releases/download/v1.18.7/StockManagerSetup_v1.18.7.exe",
-  "checksum_sha256": "288dd5f3cf327110605acc3884f11eed54eda77b1215762b2a28b10b6d99e481",
+  "installer_url": "https://github.com/marcelojuarez/veterinary-stock-management/releases/download/v1.18.8/StockManagerSetup_v1.18.8.exe",
+  "checksum_sha256": "9f426c557dac5f66cc46db23771ee8acab063363f23e323cdd1482d6d4653b73",
   "mandatory": false
 }
