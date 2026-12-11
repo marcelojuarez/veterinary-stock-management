@@ -942,12 +942,54 @@ class StockView():
             self.stock_tree.after_cancel(self._insert_after_id)
             self._insert_after_id = None
 
+        fractional_ids = self.fraction_model.get_all_fractional_ids() if self.fraction_model else set()
+        existing = {str(self.stock_tree.item(i)['values'][0]): i for i in self.stock_tree.get_children()}
+        new_ids = [str(p[0]) for p in products]
+        same_order = list(existing) == new_ids
+
+        # Mismos productos: actualizar filas en el lugar (sin parpadeo, conserva scroll y selección)
+        if existing and set(existing) == set(new_ids) and (same_order or self.sort_column):
+            self.current_products = products
+            self.update_stats(products)
+            for p in products:
+                values, tag = self._row_values(p, fractional_ids)
+                self.stock_tree.item(existing[str(p[0])], values=values, tags=(tag,))
+            if self.sort_column:
+                self.sort_tree(self.sort_column, toggle=False)
+            self._pending_state = None
+            return
+
+        # Cambió la lista (alta, baja, búsqueda): reconstruir la tabla
         self.current_products = products
         self.stock_tree.delete(*self.stock_tree.get_children())
         self.update_stats(products)
-
-        fractional_ids = self.fraction_model.get_all_fractional_ids() if self.fraction_model else set()
         self._insert_rows(products, 0, fractional_ids)
+
+    def _row_values(self, product, fractional_ids):
+        """Devuelve (values, tag) de una fila de la tabla."""
+        (id, name, pack, list_price, discount, cost_price, profit, price,
+         iva, price_with_iva, created_at, last_price_update, quantity) = product
+
+        if quantity == 0:
+            tag = "no_stock"
+        elif quantity == 1:
+            tag = "low_stock"
+        elif quantity <= 3:
+            tag = "medium_stock"
+        else:
+            tag = "ok_stock"
+
+        if id in fractional_ids:
+            info = self.fraction_model.get_available_stock_info(id)
+            qty_display = info.get('display', quantity)
+        else:
+            qty_display = quantity
+
+        values = (
+            id, name, pack, format_currency(list_price), discount, format_currency(cost_price),
+            profit, format_currency(price), iva, format_currency(price_with_iva),
+            iso_to_traditional(created_at), iso_to_traditional(last_price_update), qty_display)
+        return values, tag
 
     def _restore_view(self, state):
         """Restaura posición y selección cuando la tabla ya está dibujada."""
@@ -959,54 +1001,24 @@ class StockView():
 
         # Posición: el producto que estaba arriba vuelve a quedar arriba (contando filas)
         top = by_id.get(str(state.get('top_id')))
-        logger.info("RESTORE top_id=%s index=%s total=%s yview_antes=%s",
-                    state.get('top_id'), children.index(top) if top else None,
-                    len(children), self.stock_tree.yview())
         if top:
             self.stock_tree.yview_moveto(0)
             self.stock_tree.yview_scroll(children.index(top), 'units')
         elif state.get('scroll_position'):
             self.stock_tree.yview_moveto(state['scroll_position'][0])
-        logger.info("RESTORE tras scroll yview=%s", self.stock_tree.yview())
 
         sel = by_id.get(str(state.get('selected_id')))
         if sel:
             self.stock_tree.selection_set(sel)
             self.stock_tree.focus(sel)
             self.stock_tree.see(sel)
-        logger.info("RESTORE tras see yview=%s", self.stock_tree.yview())
         self.stock_tree.focus_set()
-        self.stock_tree.after(1000, lambda: logger.info("1s después yview=%s", self.stock_tree.yview()))
 
     def _insert_rows(self, products, start, fractional_ids, chunk=100):
         end = min(start + chunk, len(products))
         for product in products[start:end]:
-            (id, name, pack, list_price, discount, cost_price, profit, price,
-            iva, price_with_iva, created_at, last_price_update, quantity) = product
-
-            if quantity == 0:
-                tag = "no_stock"
-            elif quantity == 1:
-                tag = "low_stock"
-            elif quantity <= 3:
-                tag = "medium_stock"
-            else:
-                tag = "ok_stock"
-
-            if product[0] in fractional_ids:
-                info = self.fraction_model.get_available_stock_info(product[0])
-                qty_display = info.get('display', product[12])
-            else:
-                qty_display = product[12]
-
-            self.stock_tree.insert(
-                "", "end",
-                values=(
-                    id, name, pack, format_currency(list_price), discount, format_currency(cost_price),
-                    profit, format_currency(price), iva, format_currency(price_with_iva),
-                    iso_to_traditional(created_at), iso_to_traditional(last_price_update), qty_display),
-                tags=(tag,)
-            )
+            values, tag = self._row_values(product, fractional_ids)
+            self.stock_tree.insert("", "end", values=values, tags=(tag,))
 
         if end < len(products):
             self._insert_after_id = self.stock_tree.after(0, self._insert_rows, products, end, fractional_ids)
@@ -1486,7 +1498,6 @@ class StockView():
             top_index = round(self.stock_tree.yview()[0] * len(children))
             top_index = min(top_index, len(children) - 1)
             top_id = self.stock_tree.item(children[top_index])['values'][0]
-        logger.info("SAVE yview=%s top_id=%s selected=%s", self.stock_tree.yview(), top_id, selected)
         return {
             'search_text': self.find_entry.get().strip(),
             'selected_id': selected,
