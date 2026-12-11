@@ -959,19 +959,24 @@ class StockView():
 
         # Posición: el producto que estaba arriba vuelve a quedar arriba (contando filas)
         top = by_id.get(str(state.get('top_id')))
+        logger.info("RESTORE top_id=%s index=%s total=%s yview_antes=%s",
+                    state.get('top_id'), children.index(top) if top else None,
+                    len(children), self.stock_tree.yview())
         if top:
             self.stock_tree.yview_moveto(0)
             self.stock_tree.yview_scroll(children.index(top), 'units')
         elif state.get('scroll_position'):
             self.stock_tree.yview_moveto(state['scroll_position'][0])
+        logger.info("RESTORE tras scroll yview=%s", self.stock_tree.yview())
 
-        # Selección
         sel = by_id.get(str(state.get('selected_id')))
         if sel:
             self.stock_tree.selection_set(sel)
             self.stock_tree.focus(sel)
             self.stock_tree.see(sel)
+        logger.info("RESTORE tras see yview=%s", self.stock_tree.yview())
         self.stock_tree.focus_set()
+        self.stock_tree.after(1000, lambda: logger.info("1s después yview=%s", self.stock_tree.yview()))
 
     def _insert_rows(self, products, start, fractional_ids, chunk=100):
         end = min(start + chunk, len(products))
@@ -1481,6 +1486,7 @@ class StockView():
             top_index = round(self.stock_tree.yview()[0] * len(children))
             top_index = min(top_index, len(children) - 1)
             top_id = self.stock_tree.item(children[top_index])['values'][0]
+        logger.info("SAVE yview=%s top_id=%s selected=%s", self.stock_tree.yview(), top_id, selected)
         return {
             'search_text': self.find_entry.get().strip(),
             'selected_id': selected,
