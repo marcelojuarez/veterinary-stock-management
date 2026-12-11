@@ -957,10 +957,11 @@ class StockView():
             return
         by_id = {str(self.stock_tree.item(i)['values'][0]): i for i in children}
 
-        # Posición: el producto que estaba arriba vuelve a quedar arriba
+        # Posición: el producto que estaba arriba vuelve a quedar arriba (contando filas)
         top = by_id.get(str(state.get('top_id')))
         if top:
-            self.stock_tree.yview_moveto(children.index(top) / len(children))
+            self.stock_tree.yview_moveto(0)
+            self.stock_tree.yview_scroll(children.index(top), 'units')
         elif state.get('scroll_position'):
             self.stock_tree.yview_moveto(state['scroll_position'][0])
 
@@ -1474,15 +1475,18 @@ class StockView():
     ## Almacena el estado de la vista (tabla stock)
     def save_state(self):
         selected = self.get_selected_product()
-        top_item = self.stock_tree.identify_row(5)
-        top_id = self.stock_tree.item(top_item)['values'][0] if top_item else None
+        children = self.stock_tree.get_children()
+        top_id = None
+        if children:
+            top_index = round(self.stock_tree.yview()[0] * len(children))
+            top_index = min(top_index, len(children) - 1)
+            top_id = self.stock_tree.item(children[top_index])['values'][0]
         return {
             'search_text': self.find_entry.get().strip(),
             'selected_id': selected,
             'top_id': top_id,
             'scroll_position': self.stock_tree.yview()
         }
-
     ## Restaura el estado de la vista (tabla stock)
     def restore_state(self, state):
         if not state:
