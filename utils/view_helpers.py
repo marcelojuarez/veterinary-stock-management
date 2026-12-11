@@ -1,8 +1,20 @@
 import tkinter as tk
 import logging
 from tkinter import messagebox
+import customtkinter as ctk
 
 logger = logging.getLogger(__name__)
+
+AMOUNT_HINT = "Ej: 1500 o 1500,50\nNo usar punto para miles"
+
+def add_amount_hint(parent, row, column=2, sticky="w"):
+    """Etiqueta de ayuda al lado de un campo de monto (layout grid)."""
+    lbl = ctk.CTkLabel(
+        parent, text=AMOUNT_HINT, justify="left",
+        font=ctk.CTkFont(size=10), text_color="gray40",
+    )
+    lbl.grid(row=row, column=column, sticky=sticky, padx=(0, 10))
+    return lbl
 
 def close_win( win, parent, callback=None):
     """Cierra la ventana y devuelve el foco al padre"""
